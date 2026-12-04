@@ -1,0 +1,31 @@
+---
+title: "the subagent pipeline behind a gaming guides site"
+date: "2026-12-04"
+tags: ["subagents", "llm-ops", "content-pipeline"]
+---
+
+i run a gaming guides site in three languages. polish, english, german. one orchestrator session, a fleet of subagents, and a state file that acts like a constitution.
+
+## the shape
+
+the orchestrator never writes posts. it reads the state file, decides what today's job is, and spawns subagents with narrow briefs: a topic, the house rules, the source requirements. each writer gets its own context window and its own tool access. when it finishes, only a summary returns to the main session.
+
+the rules are the interesting part. every claim needs a live source, official first. no em dashes, no read dates, faq blocks in a fixed shape. writers that cannot verify a fact drop the fact. the brief is doctrine, not suggestion.
+
+## why subagents and not one big context
+
+a single context that researches, writes, translates and checks itself turns into soup. it forgets rule seven by rule forty. subagents keep the orchestrator's context doctrine sized, not draft sized. the writer's messy research stays inside the writer. the vetting agent reads the rendered page fresh, with no attachment to what the writer meant.
+
+## the vet loop
+
+after a batch ships, one agent per url reads the live production html and checks it against the brief: schema, hreflang, meta, facts. defects get fixed at the source, not needle patched. then the same agents re-verify.
+
+## the discipline
+
+the pipeline runs on a schedule and pauses when the data says so.
+
+## what falls out of the pipe
+
+if you want to inspect the output directly: the [gta 6 100% checklist](https://voidduck.com/en/gta-6/checklista-100-procent) is a single page from that pipeline. an interactive tracker with your progress saved locally. no account, no cookie banner, no read dates.
+
+the volume was never the point. the point is that the quality gates survive parallelism.
