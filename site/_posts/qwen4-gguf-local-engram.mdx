@@ -1,0 +1,27 @@
+---
+title: "qwen 4 gguf local: mix and match the engram"
+date: "2026-12-04"
+tags: ["qwen", "gguf", "llama.cpp", "subagents"]
+---
+
+qwen4-35b-a3b is 35b parameters with only 3b active, a 1m token context, and qwen's official benchmarks put it at 61.8 on deepswe v1.1 and 21.2 on terminal-bench 4.1. unsloth calls it the strongest model under 50b. the fun part is that a chunk of it is not supposed to live in ram at all.
+
+## the engram trick
+
+about 30% of a 4-bit qwen4 quant is what the model card calls a 20b n-gram embedding: 10 million bigram and trigram entries sitting at layer 2. unsloth calls it the engram. same thing, better name.
+
+the move is to keep the engram on ssd and mmap it in on demand. in llama.cpp that is `--load-mode mmap --lazy-mode on -ot per_layer_token_embd=CPU`. unsloth automates it and hoists the engram into ram only if you have room. the headline claim: 3-bit ggufs run in 18gb of ram, with roughly 20gb sitting on ssd. my desktop has 14gb, which lands me in the 2-bit row of the hardware table (12 to 16gb). the 3-bit quants want 17 to 19.
+
+## mix and match the engram
+
+this is the clever bit. unsloth made the last file of every gguf the engram, and shipped the same engram at four precisions in an engram/ folder: bf16 at 40.96gb (lossless), q8_0 at 21.76gb, q5_1 at 15.36gb, iq4_nl at 11.52gb. any quant can swap in any engram.
+
+their kld runs say the swap matters. pairing the ud-q4_k_xl quant with a q8_0 engram cut mean kld by about 6%, while going bf16 showed no improvement over q8_0. dropping a ud-q8_k_xl quant down to the iq4_nl engram raised mean kld by 33%. so cheap weights plus a q8_0 engram is the sweet spot, and you switch it with `--ple` in llama.cpp or a toggle in unsloth desktop.
+
+## does the small quant stay agentic
+
+the numbers say yes. ud-q4_k_xl scores 95.0% against bf16's 95.3% across gsm8k, math-500, cruxeval-o and mmlu-pro. on bfcl v3 tool calling it scores 0.863 against 0.870 for the 8-bit reference, and the confidence intervals overlap. even the 2-bit quants sit within noise. long context holds too: ruler style retrieval at 128k scores 1.000 for ud-q3_k_xl, ud-iq4_xs and ud-q4_k_xl. the mtp head ships inside every quant with no separate draft file and is worth about 1.3x decode speed at spec depth 2.
+
+## why i care
+
+i run a subagent fleet against a content pipeline: narrow briefs, isolated contexts, one orchestrator reading a state file. the fleet runs on hosted models today. a 35b model with 1m context, tool calling that survives quantization, and a memory scheme that fits my actual ram is the first local candidate that looks load bearing.
